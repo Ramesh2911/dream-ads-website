@@ -1,4 +1,4 @@
-name: Deploy website to cPanel
+name: Deploy website to droplet
 
 on:
   push:
@@ -32,8 +32,36 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Deploy via cPanel API
+      - name: Setup SSH
         env:
-          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
-          RESTART_KEY: da-restart-7f3a9b2e
-        run: bash scripts/cpanel-deploy.sh
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H 159.223.63.171 >> ~/.ssh/known_hosts
+
+      - name: Deploy to droplet
+        run: |
+          rsync -az --exclude='.next/cache' -e "ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes" \
+            .next package.json package-lock.json next.config.mjs public .env.local \
+            root@159.223.63.171:/var/www/website/
+
+      - name: Install prod deps + reload pm2
+        run: |
+          ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes root@159.223.63.171 \
+            'cd /var/www/website && npm ci --omit=dev --no-audit --no-fund && pm2 reload website --update-env'
+
+      - name: Verify homepage + marker
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /tmp/home.html -w '%{http_code}' --max-time 12 -H "Host: dreamads.in" http://159.223.63.171/ || echo 000)
+            echo "poll $i: $code"
+            if [ "$code" = "200" ] && grep -q "Dream Ads" /tmp/home.html; then
+              marker=$(curl -s --max-time 8 -H "Host: dreamads.in" http://159.223.63.171/_deploy-marker.txt || true)
+              echo "marker=$marker run=$GITHUB_RUN_ID"
+              echo "WEBSITE DEPLOYED"; exit 0
+            fi
+            sleep 6
+          done
+          echo "WEBSITE VERIFY FAIL"; exit 1
