@@ -12,6 +12,9 @@ const body = Inter({ subsets: ['latin'], variable: '--font-body', weight: ['400'
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', weight: ['400', '500'] });
 
 export const metadata: Metadata = {
+  verification: {
+    google: 'PGxmyZKu7jVcTyT7j-D8YnXGoDmyV6VJejzJL_gO864',
+  },
   metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3100'),
   title: {
     default: `${COMPANY.legalName} — Enterprise IT, Mobile Apps, Games & Cloud Engineering`,
