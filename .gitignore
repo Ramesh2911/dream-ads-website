@@ -46,3 +46,4 @@ deploy.tgz
 pkg/
 public/_deploy-marker.txt
 
+config.bat
